@@ -12,7 +12,8 @@
         "mpdf/mpdf": "^8.1",
         "spatie/commonmark-highlighter": "^3.0",
         "illuminate/support": "^10.12",
-        "illuminate/collections": "^10.12"
+        "illuminate/collections": "^10.12",
+        "symfony/config": "^7.3"
     },
     "require-dev": {
         "roave/security-advisories": "dev-latest",
@@ -53,5 +54,10 @@
         "ci": "Run all CI tests"
     },
     "minimum-stability": "stable",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "extra": {
+      "branch-alias": {
+        "dev-master": "1.x-dev"
+      }
+    }
 }
