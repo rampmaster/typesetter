@@ -4,115 +4,73 @@ declare(strict_types=1);
 
 namespace Typesetterio\Typesetter;
 
-use FilesystemIterator;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Collection;
-use League\CommonMark\GithubFlavoredMarkdownConverter;
-use Mpdf\Mpdf;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-use Typesetterio\Typesetter\Contracts\Event;
-use Typesetterio\Typesetter\Exceptions\ListenerInvalidException;
+use League\CommonMark\Environment\Environment;
+use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
+use League\CommonMark\Extension\GithubFlavoredMarkdownExtension;
+use League\CommonMark\MarkdownConverter;
+use Symfony\Component\Finder\Finder;
+use Typesetterio\Typesetter\Model\Chapter;
+use Typesetterio\Typesetter\Renderer\MpdfRenderer;
 
 class Typesetter
 {
     protected array $listeners = [];
 
-    public function listen(string $eventClass, callable $listener): void
-    {
-        $implementations = @class_implements($eventClass);
-        if ($implementations === false) {
-            throw new ListenerInvalidException($eventClass . ' has failed to generate an implementation array.');
-        }
-        if (!in_array(Event::class, $implementations, true)) {
-            throw new ListenerInvalidException($eventClass . ' does not implement the contract ' . Event::class);
-        }
-
-        $this->listeners[$eventClass][] = $listener;
-    }
-
     public function generate(Config $bookConfig): string
     {
-        $this->dispatch(new Events\Starting());
+        $config = [];
+        $environment = new Environment($config);
+        $environment->addExtension(new CommonMarkCoreExtension());
+        $environment->addExtension(new GithubFlavoredMarkdownExtension());
 
-        $converter = new GithubFlavoredMarkdownConverter();
+        $bookConfig->observers->initializedMarkdownEnvironment($environment);
+        $converter = new MarkdownConverter($environment);
 
-        $bookConfig->observers->initializedMarkdownEnvironment($converter->getEnvironment());
+        // TODO: Abstract to factory
+        $pdfRenderer = new MpdfRenderer();
 
-        $this->dispatch(new Events\InitializedMarkdown());
+        $pdfRenderer->setDebug(true);
+        $pdfRenderer->setBasePath($bookConfig->content . '/');
 
-        $mpdf = new Mpdf([
-            'mode' => 'utf-8',
-            'margin_left' => 27,
-            'margin_right' => 27,
-            'margin_bottom' => 14,
-            'margin_top' => 14,
-        ]);
-        $mpdf->SetTitle($bookConfig->title);
-        $mpdf->SetAuthor($bookConfig->author);
+        $pdfRenderer->setTitle($bookConfig->title);
+        $pdfRenderer->setAuthor($bookConfig->author);
 
-        $bookConfig->observers->initializedPdf($mpdf);
+        $bookConfig->observers->initializedPdf($pdfRenderer);
 
-        $this->dispatch(new Events\PDFInitialized());
-
+        // TODO: CSS reader
         $stylesheet = $bookConfig->theme . '/theme.html';
-        $mpdf->WriteHTML(file_get_contents($stylesheet));
-        $this->dispatch(new Events\ThemeAdded());
+        //$mpdf->WriteHTML(file_get_contents($stylesheet));
 
+        //TODO: Cover reader
+        /*
         if (is_readable($bookConfig->theme . '/cover.jpg')) {
             $mpdf->Image($bookConfig->theme . '/cover.jpg', 0, 0, 210, 297, 'jpg', '', true, false);
-            $this->dispatch(new Events\CoverImageAdded());
         } elseif (is_readable($bookConfig->theme . '/cover.html')) {
             $mpdf->WriteHTML(file_get_contents($bookConfig->theme . '/cover.html'));
-            $this->dispatch(new Events\CoverHtmlAdded());
         } else {
             $coverHtml = '<section style="text-align: center; page-break-after:always; padding-top: 100pt"><h1>%s</h1><h2>%s</h2></section>';
             $mpdf->WriteHTML(sprintf($coverHtml, $bookConfig->title, $bookConfig->author));
-            $this->dispatch(new Events\CoverGenerated());
         }
+        */
 
-        $bookConfig->observers->coverAdded($mpdf);
+        $bookConfig->observers->coverAdded($pdfRenderer);
 
-        if ($bookConfig->tocEnabled) {
-            $tocLevels = ['H1' => 0, 'H2' => 1];
-            $mpdf->h2toc = $tocLevels;
-            $mpdf->h2bookmarks = $tocLevels;
-
-            $mpdfTocDefinition = '<tocpagebreak toc-bookmarkText="Contents" toc-page-selector="toc-page"';
-            $mpdfTocDefinition .= sprintf(' links="%s"', $bookConfig->tocLinks ? 'on' : 'off');
-            if ($tocHeader = $bookConfig->tocHeader) {
-                $mpdfTocDefinition .= sprintf(' toc-preHTML="%s"', htmlentities('<h1 id="toc-header">' . $tocHeader . '</h1>'));
-            }
-            $mpdfTocDefinition .= '>';
-            $mpdf->WriteHTML($mpdfTocDefinition);
-            $this->dispatch(new Events\TOCGenerated());
-        }
+        $pdfRenderer->setTOC($bookConfig->tocEnabled);
 
         if ($bookConfig->footer) {
+            // TODO: Footer
+            /*
             $footerDefinition = '<footer class="footer">' . htmlentities($bookConfig->footer) . '</footer>';
             $mpdf->SetHTMLFooter($footerDefinition);
-            $this->dispatch(new Events\FooterGenerated());
+            */
         }
 
-        $this->dispatch(new Events\ContentGenerating());
+        $finder = new Finder();
+        $finder->files()->in($bookConfig->content)->name($bookConfig->markdownExtensions);
 
-        $contentFiles = (new Collection(new RecursiveIteratorIterator(new RecursiveDirectoryIterator(
-            $bookConfig->content,
-            FilesystemIterator::KEY_AS_FILENAME | FilesystemIterator::SKIP_DOTS
-        ))))->filter(fn ($file) => in_array($file->getExtension(), $bookConfig->markdownExtensions, true))
-            ->filter($bookConfig->contentFilter)
-            ->unless(
-                empty($bookConfig->contentExtra),
-                fn(Collection $collection) => $collection->merge(new RecursiveIteratorIterator(new RecursiveDirectoryIterator(
-                    $bookConfig->contentExtra,
-                    FilesystemIterator::KEY_AS_FILENAME | FilesystemIterator::SKIP_DOTS
-                )))
-            )
-            ->sortKeys();
-
-        $totalChapters = $contentFiles->count();
+        $totalChapters = $finder->count();
         $chapterNumber = 0;
-        foreach ($contentFiles as $contentFile) {
+        foreach ($finder as $contentFile) {
             $chapterNumber++;
 
             $markdown = file_get_contents($contentFile->getPathname());
@@ -124,22 +82,9 @@ class Typesetter
 
             $bookConfig->observers->parsed($chapter);
 
-            $mpdf->WriteHTML($chapter->getHtml());
+            $pdfRenderer->setChapter($chapter);
         }
 
-        $this->dispatch(new Events\PDFRendering());
-
-        try {
-            return $mpdf->OutputBinaryData();
-        } finally {
-            $this->dispatch(new Events\Finished());
-        }
-    }
-
-    protected function dispatch(Event $event): void
-    {
-        foreach (Arr::get($this->listeners, get_class($event), []) as $listener) {
-            $listener($event);
-        }
+        return $pdfRenderer->render();
     }
 }

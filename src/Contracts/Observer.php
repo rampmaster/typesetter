@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Typesetterio\Typesetter\Contracts;
 
 use League\CommonMark\Environment\Environment;
-use Mpdf\Mpdf;
+use Typesetterio\Typesetter\Renderer\RendererInterface;
 
 interface Observer
 {
@@ -13,7 +13,7 @@ interface Observer
 
     public function initializedMarkdownEnvironment(Environment $environment): void;
 
-    public function initializedPdf(Mpdf $mpdf): void;
+    public function initializedPdf(RendererInterface $pdfRenderer): void;
 
-    public function coverAdded(Mpdf $mpdf): void;
+    public function coverAdded(RendererInterface $pdfRenderer): void;
 }

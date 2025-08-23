@@ -6,9 +6,9 @@ namespace Typesetterio\Typesetter;
 
 use Illuminate\Support\Collection;
 use League\CommonMark\Environment\Environment;
-use Mpdf\Mpdf;
-use Typesetterio\Typesetter\Contracts\Chapter;
+use Typesetterio\Typesetter\Model\Chapter;
 use Typesetterio\Typesetter\Contracts\Observer;
+use Typesetterio\Typesetter\Renderer\RendererInterface;
 
 class ObserverCollection extends Collection
 {
@@ -18,15 +18,15 @@ class ObserverCollection extends Collection
         return $this;
     }
 
-    public function initializedPdf(Mpdf $mpdf): self
+    public function initializedPdf(RendererInterface $pdfRenderer): self
     {
-        $this->each(fn (Observer $observer) => $observer->initializedPdf($mpdf));
+        $this->each(fn (Observer $observer) => $observer->initializedPdf($pdfRenderer));
         return $this;
     }
 
-    public function coverAdded(Mpdf $mpdf): self
+    public function coverAdded(RendererInterface $pdfRenderer): self
     {
-        $this->each(fn (Observer $observer) => $observer->coverAdded($mpdf));
+        $this->each(fn (Observer $observer) => $observer->coverAdded($pdfRenderer));
         return $this;
     }
 

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Typesetterio\Typesetter;
+namespace Typesetterio\Typesetter\Model;
 
 use League\CommonMark\Extension\FrontMatter\Output\RenderedContentWithFrontMatter;
 use League\CommonMark\Output\RenderedContent;
 use League\CommonMark\Output\RenderedContentInterface;
 
-class Chapter implements Contracts\Chapter
+class Chapter implements \Typesetterio\Typesetter\Contracts\Chapter
 {
     protected string $html;
 

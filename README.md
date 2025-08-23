@@ -1,3 +1,5 @@
+> This project has been abandoned due to lack of response from the original maintainer. It is replaced by [rampmaster/phptypist.me](https://github.com/rampmaster/phptypist.me)
+
 <p align="center">
     <img src=".github/assets/logo.png">
 </p>

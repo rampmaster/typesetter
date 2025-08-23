@@ -6,12 +6,12 @@ namespace Typesetterio\Typesetter\Observers;
 
 use DOMDocument;
 use League\CommonMark\Environment\Environment;
-use Mpdf\Mpdf;
 use Typesetterio\Typesetter\Contracts\Chapter;
+use Typesetterio\Typesetter\Renderer\RendererInterface;
 
 abstract class Observer implements \Typesetterio\Typesetter\Contracts\Observer
 {
-    public function initializedPdf(Mpdf $mpdf): void
+    public function initializedPdf(RendererInterface $pdfRenderer): void
     {
     }
 
@@ -23,7 +23,7 @@ abstract class Observer implements \Typesetterio\Typesetter\Contracts\Observer
     {
     }
 
-    public function coverAdded(Mpdf $mpdf): void
+    public function coverAdded(RendererInterface $pdfRenderer): void
     {
     }
 

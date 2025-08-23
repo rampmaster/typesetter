@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Typesetterio\Typesetter\Exceptions;
+namespace Typesetterio\Typesetter\Exception;
 
 class TypesetterConfigException extends \RuntimeException
 {
